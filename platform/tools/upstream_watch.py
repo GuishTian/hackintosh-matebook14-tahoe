@@ -142,15 +142,23 @@ def render(rows: list[dict]) -> str:
 
 def upsert_issue(body: str) -> None:
     repo = run(["gh", "repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]).strip()
+    pages = json.loads(run(["gh", "api", "--paginate", "--slurp",
+                            f"repos/{repo}/issues?state=open&labels={ISSUE_LABEL}&per_page=100"]))
+    issues = [item for page in pages for item in page if "pull_request" not in item]
+    target = next((i for i in issues if i["title"] == ISSUE_TITLE), None)
+    if target:
+        number = str(target["number"])
+        if (target["body"] or "").strip() == body.strip():
+            print(f"unchanged issue #{number}")
+            return
+        run(["gh", "issue", "edit", number, "-R", repo, "--body", body])
+        print(f"updated issue #{number}")
+        return
+    if issues:
+        raise RuntimeError("Tracking label in use but title changed. Check the existing issue before creating another.")
     run(["gh", "label", "create", ISSUE_LABEL, "-R", repo, "--color", "0E8A16", "--force",
          "--description", "每周上游更新巡检（自动）"])
-    found = json.loads(run(["gh", "issue", "list", "-R", repo, "--label", ISSUE_LABEL, "--state", "open",
-                            "--json", "number", "--limit", "1"]))
-    if found:
-        run(["gh", "issue", "edit", str(found[0]["number"]), "-R", repo, "--body", body])
-        print(f"updated issue #{found[0]['number']}")
-    else:
-        print(run(["gh", "issue", "create", "-R", repo, "--title", ISSUE_TITLE, "--label", ISSUE_LABEL, "--body", body]).strip())
+    print(run(["gh", "issue", "create", "-R", repo, "--title", ISSUE_TITLE, "--label", ISSUE_LABEL, "--body", body]).strip())
 
 
 def main() -> int:
