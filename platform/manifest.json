@@ -336,6 +336,8 @@
       "platform/tools/frame_timeline.py",
       "platform/tools/indexed_draw.py",
       "subsystems/graphics-metal/indexed_draw_probe.c",
+      "platform/tools/pixel_transfer.py",
+      "subsystems/media/pixel_transfer_probe.c",
       "platform/tools/desktop-ready-probe.sh",
       "platform/tools/desktop_ready.m",
       "platform/tools/smooth.sh",
