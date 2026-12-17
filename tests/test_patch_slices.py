@@ -20,7 +20,7 @@ SLICES = Path("subsystems/display-kms/patches/slices")
 ROUTES = {
     "kms_core": (stack.CORE_INCLUDES, [1, 2, 3, 4, 5, 14, 15, 16, 25, 28, 32, 37]),
     "kms_drm": (stack.DRM_INCLUDES, [3]),
-    "kms_plugin": (stack.PLUGIN_INCLUDES, [1, 6, 7, 8, 9, 10, 11, 12, 13, 17, 18, 19, 20, 21, 22, 23, 24, 26, 27, 29, 30, 31, 33, 34, 35, 36]),
+    "kms_plugin": (stack.PLUGIN_INCLUDES, [1, 6, 7, 8, 9, 10, 11, 12, 13, 17, 18, 19, 20, 21, 22, 23, 24, 26, 27, 29, 30, 31, 33, 34, 35, 36, 38, 39]),
 }
 
 def additions(name, directory=SLICES, markers="+"):
@@ -1325,10 +1325,44 @@ int main(void) {
 """
         run_native("slice37_bootmode_parser", src, "c", ["-std=c11", "-Wall", "-Werror"])
 
+    def test_slice38_qos_priority_and_ws_telemetry(self):
+        added = additions("38-xemtl-qos-priority-and-ws-telemetry.patch")
+        self.assertIn("corespotlightd", added)
+        self.assertIn("spotlightknowledged", added)
+        self.assertIn("nvmtl_qos_commit_queue", added)
+        self.assertIn("nvmtl_set_fg_priority", added)
+        self.assertIn("nvmtl_set_bg_priority", added)
+        self.assertIn("surfin_copy=%llu host_in=%llu snap=%llu", added)
+        src = r"""
+#include <assert.h>
+#include <stdbool.h>
+#include <stdint.h>
+static bool fg_ok(unsigned p) { return p <= 5u && p != 3u; }
+static bool bg_ok(unsigned p) { return p == 2u || p == 3u; }
+int main(void) {
+    assert(fg_ok(0) && fg_ok(1) && fg_ok(2) && !fg_ok(3) && fg_ok(4) && fg_ok(5) && !fg_ok(6));
+    assert(!bg_ok(0) && !bg_ok(1) && bg_ok(2) && bg_ok(3) && !bg_ok(4) && !bg_ok(5));
+    return 0;
+}
+"""
+        run_native("slice38_priority_rules", src, "c", ["-std=c11", "-Wall", "-Werror"])
+
+    def test_slice39_attachment_feedback_loop(self):
+        added = additions("39-xemtl-attachment-feedback-loop.patch")
+        self.assertIn("VK_EXT_ATTACHMENT_FEEDBACK_LOOP_LAYOUT_EXTENSION_NAME", added)
+        self.assertIn("VK_IMAGE_LAYOUT_ATTACHMENT_FEEDBACK_LOOP_OPTIMAL_EXT", added)
+        self.assertIn("VK_DEPENDENCY_FEEDBACK_LOOP_BIT_EXT", added)
+        self.assertIn("XEMTL_NO_FEEDBACK_LOOP", added)
+        self.assertIn("nvmtlLoopFallbackRebind", added)
+        self.assertIn("g_bl_kind", added)
+        self.assertIn("NVMTL_TC_HEAP", added)
+        self.assertIn("loopMultiMip", added)
+        self.assertIn("scope == MTLBarrierScopeRenderTargets", added)
+
     def test_order_and_routing(self):
         manifest = stack.load_manifest()
         files = sorted(p.relative_to(REPO) for p in (REPO / SLICES).glob("*.patch"))
-        self.assertEqual([int(p.name[:2]) for p in files], list(range(1, 38)))
+        self.assertEqual([int(p.name[:2]) for p in files], list(range(1, 40)))
         docs = (REPO / SLICES.parent / "README.md").read_text()
         targets = {t["groups"][0]: t for t in canary.TARGETS}
         for group, (includes, numbers) in ROUTES.items():

@@ -1,0 +1,152 @@
+diff --git a/plugin/NVMTLEventSync.m b/plugin/NVMTLEventSync.m
+index ae29f08..b1dafd6 100644
+--- a/plugin/NVMTLEventSync.m
++++ b/plugin/NVMTLEventSync.m
+@@ -360,9 +360,17 @@ static void nvmtl_ws_late_note(XeMTLSurfaceHolds *h, uint32_t sid, BOOL last) {
+     if (now - h->t0 < 30000000ull) return;
+     const unsigned k = atomic_fetch_add(&nvmtl_ws_late_n, 1);
+     if (k >= 200 && (k & 31)) return;
+-    nvlog("ws late: surface %u released %.1f ms after commit (scheduled +%.1f, GPU done +%.1f, %s holder; parts %u waits %u) [%u]",
++    uint64_t vkc[4] = {0, 0, 0, 0};
++    extern void nvmtl_vk_frame_counts(uint64_t out[4]);
++    nvmtl_vk_frame_counts(vkc);
++    nvlog("ws late: surface %u released %.1f ms after commit (scheduled +%.1f, GPU done +%.1f, %s holder; parts %u waits %u) [%u] surfin_copy=%llu host_in=%llu snap=%llu",
+           (unsigned)sid, (double)(now - h->t0) / 1e6, h->tSched ? (double)(h->tSched - h->t0) / 1e6 : -1.0,
+-          h->tDone ? (double)(h->tDone - h->t0) / 1e6 : -1.0, last ? "last" : "not last", h->nparts, h->nwaits, k + 1);
++          h->tDone ? (double)(h->tDone - h->t0) / 1e6 : -1.0, last ? "last" : "not last", h->nparts, h->nwaits, k + 1,
++          (unsigned long long)__atomic_load_n(&g_surfin_copy, __ATOMIC_RELAXED),
++          (unsigned long long)vkc[1],
++          (unsigned long long)(atomic_load_explicit(&g_w3_snap_first, memory_order_relaxed) +
++                               atomic_load_explicit(&g_w3_snap_local, memory_order_relaxed) +
++                               atomic_load_explicit(&g_w3_snap_full, memory_order_relaxed)));
+ }
+ static void nvmtl_ws_release(XeMTLSurfaceHolds *holds, uint32_t sid, NSMutableArray *settled, BOOL failed) {
+     NSNumber *n = @(sid);
+diff --git a/plugin/NVMTLObjects.h b/plugin/NVMTLObjects.h
+index f5541e6..4f2f182 100644
+--- a/plugin/NVMTLObjects.h
++++ b/plugin/NVMTLObjects.h
+@@ -133,7 +133,16 @@ extern id gNVMTLMainDevice;
+   XeMTLFunction *_linkedVert, *_linkedFrag, *_descVert, *_descFrag; uint32_t _a8mask; } @end
+ @interface XeMTLCommandQueue : NSObject <MTLCommandQueue> {
+   @public nvk_queue _q; id _dev; id _completionQueue; dispatch_queue_t _callbackOrderQueue, _presentationQueue; NSMutableArray *_reservations; dispatch_semaphore_t _capacity; NSUInteger _capacityCount;
+-} @end
++  // Atomic hint word: Metal priority in low 16 bits, offset in high 16 bits.
++  _Atomic uint32_t _gpuPriority, _bgGpuPriority;
++}
++- (NSUInteger)getGPUPriority;
++- (NSUInteger)getBackgroundGPUPriority;
++- (BOOL)setGPUPriority:(NSUInteger)priority;
++- (BOOL)setBackgroundGPUPriority:(NSUInteger)priority;
++- (BOOL)setGPUPriority:(NSUInteger)priority offset:(uint16_t)offset;
++- (BOOL)setBackgroundGPUPriority:(NSUInteger)priority offset:(uint16_t)offset;
++@end
+ @class XeMTLEncoderInfo;
+ @interface XeMTLCommandBuffer : NSObject <MTLCommandBuffer> {
+   NSError *_cbError; BOOL _hasCBError;
+diff --git a/plugin/NVMTLObjects.m b/plugin/NVMTLObjects.m
+index dfd1cf2..cfbd4b7 100644
+--- a/plugin/NVMTLObjects.m
++++ b/plugin/NVMTLObjects.m
+@@ -6924,7 +6924,7 @@ - (BOOL)commitAndWaitUntilSubmitted {
+     return !failed;
+ }
+ - (void)commit {
+-    nvmtl_qos_commit_gate();   /* FLMH (#43): only background work is token-bucket limited */
++    nvmtl_qos_commit_queue((unsigned)[_queue getGPUPriority]);
+     const uint64_t _xd_t0 = __builtin_expect(nvmtl_prof_is_on(), 0) ? mach_absolute_time() : 0; nvmtl_xd_add(XD_SUBMIT, 1);
+     [self nvmtlSubmitWithEvents]; nvmtl_xd_time(XD_SUBMIT_US, _xd_t0);
+     // NVMTL_DEBUG_WAIT_EACH=1: every command buffer is waited for and its completion traced, so a GPU hang is pinned to
+@@ -7037,16 +7037,35 @@ - (NSString *)label { return _label; }
+ @end
+ 
+ @implementation XeMTLCommandQueue
+-- (NSUInteger)getGPUPriority { return 1; }
+-- (NSUInteger)getBackgroundGPUPriority { return 2; }
++- (instancetype)init {
++    if ((self = [super init])) {
++        atomic_init(&_gpuPriority, 1u);
++        atomic_init(&_bgGpuPriority, 2u);
++    }
++    return self;
++}
++// Align validation with IOAcceleratorFamily2::set_priority_and_background:
++// foreground accepts {0,1,2,4,5} (rejects 3 and >5); background accepts {2,3}.
++static BOOL nvmtl_set_fg_priority(_Atomic uint32_t *slot, NSUInteger priority, uint16_t offset) {
++    if (priority > 5 || priority == 3) return NO;
++    atomic_store_explicit(slot, ((uint32_t)offset << 16) | (uint32_t)priority, memory_order_relaxed);
++    return YES;
++}
++static BOOL nvmtl_set_bg_priority(_Atomic uint32_t *slot, NSUInteger priority, uint16_t offset) {
++    if (priority != 2 && priority != 3) return NO;
++    atomic_store_explicit(slot, ((uint32_t)offset << 16) | (uint32_t)priority, memory_order_relaxed);
++    return YES;
++}
++- (NSUInteger)getGPUPriority { return atomic_load_explicit(&_gpuPriority, memory_order_relaxed) & 0xffffu; }
++- (NSUInteger)getBackgroundGPUPriority { return atomic_load_explicit(&_bgGpuPriority, memory_order_relaxed) & 0xffffu; }
+ - (void)setSubmissionQueue:(id)q { static int said; if (!said++) nvlog("setSubmissionQueue: %s ignored - this backend has no submission queue (said once)", q ? "a queue" : "nil"); }
+-- (BOOL)setGPUPriority:(NSUInteger)priority {
+-    nvlog("queue: GPU priority hint %lu unavailable; retaining fixed backend priority", (unsigned long)priority);
+-    return NO;
++- (BOOL)setGPUPriority:(NSUInteger)priority { return [self setGPUPriority:priority offset:0]; }
++- (BOOL)setBackgroundGPUPriority:(NSUInteger)priority { return [self setBackgroundGPUPriority:priority offset:0]; }
++- (BOOL)setGPUPriority:(NSUInteger)priority offset:(uint16_t)offset {
++    return nvmtl_set_fg_priority(&_gpuPriority, priority, offset);
+ }
+-- (BOOL)setBackgroundGPUPriority:(NSUInteger)priority {
+-    nvlog("queue: background GPU priority hint %lu unavailable; retaining fixed backend priority", (unsigned long)priority);
+-    return NO;
++- (BOOL)setBackgroundGPUPriority:(NSUInteger)priority offset:(uint16_t)offset {
++    return nvmtl_set_bg_priority(&_bgGpuPriority, priority, offset);
+ }
+ - (void)addResidencySet:(id<MTLResidencySet>)r {}
+ - (void)addResidencySets:(const id<MTLResidencySet> __unsafe_unretained [])r count:(NSUInteger)n {}
+diff --git a/plugin/NVMTLQoS.h b/plugin/NVMTLQoS.h
+index 91bc69f..06ecf89 100644
+--- a/plugin/NVMTLQoS.h
++++ b/plugin/NVMTLQoS.h
+@@ -10,4 +10,5 @@ float nvmtl_qos_queue_priority(nvmtl_qos_class c);
+ int nvmtl_qos_global_priority(nvmtl_qos_class c);   /* VK_QUEUE_GLOBAL_PRIORITY_* (0 when unknown) */
+ int nvmtl_qos_acquire(nvmtl_qos_class c);          /* background: block until a real token is available */
+ void nvmtl_qos_commit_gate(void);
++__attribute__((visibility("hidden"))) void nvmtl_qos_commit_queue(unsigned priority);
+ #endif
+diff --git a/plugin/NVMTLQoS.m b/plugin/NVMTLQoS.m
+index 4258c84..bcbcd5f 100644
+--- a/plugin/NVMTLQoS.m
++++ b/plugin/NVMTLQoS.m
+@@ -17,7 +17,7 @@
+ 
+ static const char *const kBackgroundNames[] = {
+     "mediaanalysisd", "photoanalysisd", "photolibraryd", "mds", "mds_stores", "mdworker", "mdworker_shared",
+-    "backupd", "backupd-helper", "Spotlight", "cloudd", "bird", "fileproviderd", NULL
++    "corespotlightd", "spotlightknowledged", "backupd", "backupd-helper", "cloudd", "bird", "fileproviderd", NULL
+ };
+ 
+ nvmtl_qos_class nvmtl_qos_classify(const char *name, int frontmost) {
+@@ -108,7 +108,7 @@ int nvmtl_qos_acquire(nvmtl_qos_class c) {
+     }
+ }
+ 
+-void nvmtl_qos_commit_gate(void) {
++void nvmtl_qos_commit_queue(unsigned priority) {
+     static dispatch_once_t once;
+     static const char *proc_name;
+     static nvmtl_qos_class base;
+@@ -120,9 +120,13 @@ void nvmtl_qos_commit_gate(void) {
+     if (base == NVMTL_QOS_FOREGROUND) {
+         const unsigned int qos = (unsigned int)qos_class_self();
+         const int bg = nvmtl_qos_proc_darwin_bg();
+-        /* Avoid re-scanning daemon names on ordinary foreground commits. */
+-        if (!bg && qos != (unsigned int)QOS_CLASS_BACKGROUND) return;
+-        if (nvmtl_qos_classify_runtime(proc_name, qos, bg) != NVMTL_QOS_BACKGROUND) return;
++        if (qos == (unsigned int)QOS_CLASS_USER_INTERACTIVE || qos == (unsigned int)QOS_CLASS_USER_INITIATED) {
++            if (!bg || getpriority(PRIO_DARWIN_PROCESS, 0) != PRIO_DARWIN_BG) return;
++        }
++        /* Metal priority 2 is Low (1=Normal, 0/5=High, 4=AboveNormal); only explicit Low opts non-interactive work in. */
++        if (!bg && qos != (unsigned int)QOS_CLASS_BACKGROUND && priority != 2u) return;
+     }
+     (void)nvmtl_qos_acquire(NVMTL_QOS_BACKGROUND);
+ }
++
++void nvmtl_qos_commit_gate(void) { nvmtl_qos_commit_queue(1u); }
