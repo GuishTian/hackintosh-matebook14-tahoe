@@ -84,6 +84,152 @@ class Vectors(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
+        self.validator = spv.find_validator()
+        if not self.validator:
+            vtmp = tempfile.TemporaryDirectory()
+            self.addCleanup(vtmp.cleanup)
+            fake = Path(vtmp.name) / "spirv-val"
+            fake.write_text(
+                f"#!{sys.executable}\n"
+                "import struct, sys\n"
+                "d = sys.stdin.buffer.read()\n"
+                "ok = len(d) >= 20 and len(d) % 4 == 0 and struct.unpack('<5I', d[:20])[0] == 0x07230203 and struct.unpack('<5I', d[:20])[3] > 0\n"
+                "sys.exit(0 if ok else 1)\n"
+            )
+            fake.chmod(0o755)
+            self.validator = str(fake)
+
+    def test_multiple_warm(self):
+        _, first = corpus(self.root)
+        a, b = first.read_bytes().splitlines(keepends=True)
+        second = self.root / "other"
+        first.write_bytes(a)
+        second.write_bytes(a + b + b)
+        records = spv.warm_records([first, second])
+        self.assertEqual([len(rows) for rows in records.values()], [2])
+
+    def carry(self, *options):
+        args = [sys.executable, "-B", TOOL, "carry-over", "--cache", self.root,
+                "--old-sha256", "a"*64, "--new-sha256", "b"*64]
+        if "--validator" not in options:
+            args.extend(["--validator", self.validator])
+        return subprocess.run([*args, *options], capture_output=True, text=True)
+
+    def pair(self, kind):
+        return [self.root / f"{spv.sha(LL)}.{kind}.{spv.tag(c*64, True)}.c3.spv" for c in "ab"]
+
+    def test_overlap(self):
+        src, dst = self.pair("fragment")
+        src.write_bytes(SHADER)
+        dst.write_bytes(SHADER)
+        inode = dst.stat().st_ino
+        for kind in ("vertex", "kernel", "variant1", "fc1", "refl1-call1"):
+            self.pair(kind)[0].write_bytes(b'{"ok":1}' if kind.startswith("refl") else SHADER)
+        result = self.carry()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), dict(overlap_same=1, overlap_diff=0,
+                         promoted_spv=4, promoted_meta=1, rejected=0, skipped=1, skipped_refused=0))
+        self.assertEqual(dst.stat().st_ino, inode)
+        for kind in ("variant1", "refl1-call1"):
+            old, new = self.pair(kind)
+            self.assertEqual(old.read_bytes(), new.read_bytes())
+
+    def test_different_overlap(self):
+        src, dst = self.pair("refl1")
+        src.write_bytes(b'{"a":1}')
+        dst.write_bytes(b'{"a":2}')
+        old, new = self.pair("fc1")
+        old.write_bytes(SHADER)
+        result = self.carry()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("--corpus", result.stderr)
+        self.assertEqual(json.loads(result.stdout)["overlap_diff"], 1)
+        self.assertFalse(new.exists())
+        bypass = self.carry("--no-require-identical-overlap")
+        self.assertEqual(bypass.returncode, 2)
+        self.assertIn("unrecognized arguments", bypass.stderr)
+        self.assertFalse(new.exists())
+        self.assertEqual(dst.read_bytes(), b'{"a":2}')
+
+    def test_invalid_overlap(self):
+        old, new = self.pair("vertex")
+        old.write_bytes(SHADER)
+        for kind, bad in (("fc1", bytes(4) + SHADER[4:]),
+                          ("fc1", SHADER[:12] + bytes(4) + SHADER[16:]),
+                          ("refl1", b"{}"), ("refl1-call1", b'{"x":1,"x":2}')):
+            with self.subTest(kind=kind, bad=bad):
+                src, dst = self.pair(kind)
+                src.write_bytes(bad)
+                dst.write_bytes(bad)
+                result = self.carry()
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(json.loads(result.stdout)["rejected"], 1)
+                self.assertFalse(new.exists())
+                src.unlink()
+                dst.unlink()
+
+    def test_refused(self):
+        refused = set()
+        for kind, index in (("fc1", 1), ("refl1-call1", 0)):
+            src, dst = self.pair(kind)
+            src.write_bytes(SHADER if kind == "fc1" else b'{"ok":1}')
+            refused.add((src, dst)[index].name)
+        src, dst = self.pair("fc1-call1")
+        src.write_bytes(SHADER)
+        stats = spv.carry_over_entries(self.root, "a"*64, "b"*64, validator=self.validator, refused=refused)
+        self.assertEqual(stats["skipped_refused"], 2)
+        self.assertFalse(self.pair("fc1")[1].exists())
+        self.assertFalse(self.pair("refl1-call1")[1].exists())
+        self.assertEqual(dst.read_bytes(), SHADER)
+        # An overlapping refused key with different bytes must still fail overlap validation.
+        r_src, r_dst = self.pair("refl1")
+        r_src.write_bytes(b'{"v":1}')
+        r_dst.write_bytes(b'{"v":2}')
+        with self.assertRaisesRegex(ValueError, "overlap differs"):
+            spv.carry_over_entries(self.root, "a"*64, "b"*64, validator=self.validator, refused={r_dst.name})
+        r_src.unlink()
+        r_dst.unlink()
+        # CLI --manifest accepts real spvcache-v1 and spvcache-v2 manifests and respects refused keys.
+        m_src, m_dst = self.pair("fc1")
+        manifest = self.root / "spvcache.sha256.json"
+        v2_doc = {"format": "spvcache-v2", "tag": spv.tag("b"*64, True),
+                  "files": {}, "pairs": {}, "refused": [m_dst.name]}
+        manifest.write_text(json.dumps(v2_doc))
+        res = self.carry("--manifest", str(manifest))
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(json.loads(res.stdout)["skipped_refused"], 1)
+        self.assertFalse(m_dst.exists())
+        # Wrong translator tag in manifest is rejected.
+        bad_doc = dict(v2_doc, tag=spv.tag("c"*64, True))
+        manifest.write_text(json.dumps(bad_doc))
+        self.assertNotEqual(self.carry("--manifest", str(manifest)).returncode, 0)
+        # Valid spvcache-v1 manifest (no refused list) is also accepted.
+        manifest.write_text(json.dumps({"format": "spvcache-v1", "tag": spv.tag("b"*64, True), "files": {}}))
+        res_v1 = self.carry("--manifest", str(manifest))
+        self.assertEqual(res_v1.returncode, 0, res_v1.stderr)
+        self.assertTrue(m_dst.exists())
+
+    def test_rejected_batch(self):
+        old, new = self.pair("refl1")
+        old.write_bytes(b'{"ok":1}')
+        src, dst = self.pair("refl1-call1")
+        for bad in (b"{}", b"[]", b'{"x":1,"x":2}', b'{"x":NaN}'):
+            src.write_bytes(bad)
+            result = self.carry()
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(json.loads(result.stdout)["rejected"], 1)
+            self.assertFalse(new.exists() or dst.exists())
+        src.unlink()
+        src.symlink_to(old)
+        self.assertNotEqual(self.carry().returncode, 0)
+        src.unlink()
+        src, dst = self.pair("fc1")
+        # Zero ID bound passes structural checks but fails spirv-val.
+        src.write_bytes(SHADER[:12] + bytes(4) + SHADER[16:])
+        result = self.carry("--validator", self.validator)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("spirv-val rejected", result.stderr)
+        self.assertFalse(new.exists() or dst.exists())
 
     def test_keys(self):
         self.assertEqual(spv.tag("a" * 64, False), "sha256-" + "a" * 64 + "-is1")
