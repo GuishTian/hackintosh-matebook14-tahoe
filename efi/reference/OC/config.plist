@@ -8,15 +8,23 @@
 		<array>
 			<dict>
 				<key>Comment</key>
-				<string>Patched MateBook 14 2024 DSDT (Scope + USB/PS2/OSYS fixes)</string>
+				<string>Patched 21LE DSDT (static PC00._CRS, XHCI DVID, PU2C/PU3C, IM00, OSYS, PS2K XSTA)</string>
 				<key>Enabled</key>
 				<true/>
 				<key>Path</key>
-				<string>DSDT-FLMH-SCOPE.aml</string>
+				<string>DSDT-21LE.aml</string>
 			</dict>
 			<dict>
 				<key>Comment</key>
-				<string>Rebuilt MADT APIC table (BSP0 APIC ID 32, 16T 4P+8E, LP-E 64/66 off)</string>
+				<string>Darwin-only PS2K _STA = 0x0F (DSDT _STA renamed XSTA)</string>
+				<key>Enabled</key>
+				<true/>
+				<key>Path</key>
+				<string>SSDT-PS2VIS.aml</string>
+			</dict>
+			<dict>
+				<key>Comment</key>
+				<string>Rebuilt MADT APIC table (BSP0 APIC ID 32, 20T 6P+8E, LP-E 64/66 off; 21LE)</string>
 				<key>Enabled</key>
 				<true/>
 				<key>Path</key>
@@ -24,7 +32,7 @@
 			</dict>
 			<dict>
 				<key>Comment</key>
-				<string>Alder/Meteor Lake CPU Processor objects + plugin-type=1</string>
+				<string>Alder/Meteor Lake CPU Processor objects CP00..CP19 + plugin-type=1</string>
 				<key>Enabled</key>
 				<true/>
 				<key>Path</key>
@@ -32,7 +40,7 @@
 			</dict>
 			<dict>
 				<key>Comment</key>
-				<string>Fake EC (ACID0001 under PC00.LPCB, leaving HWEC intact) + USBX</string>
+				<string>Fake EC (ACID0001 under PC00.LPCB, leaving EC0 intact) + USBX</string>
 				<key>Enabled</key>
 				<true/>
 				<key>Path</key>
@@ -48,83 +56,11 @@
 			</dict>
 			<dict>
 				<key>Comment</key>
-				<string>Expose _SB.PC00.LPCB.PS2K (_STA=0x0F) under Darwin, fallback XSTA</string>
-				<key>Enabled</key>
-				<true/>
-				<key>Path</key>
-				<string>SSDT-PS2VIS.aml</string>
-			</dict>
-			<dict>
-				<key>Comment</key>
-				<string>Darwin-only APP0002 PNLF backlight device (rollback-only under KMS; XeGfxDisplay owns DPCD backlight directly)</string>
+				<string>Darwin-only APP0002 PNLF backlight device (rollback-only under KMS; XeGfxDisplay owns the IPS PWM backlight)</string>
 				<key>Enabled</key>
 				<true/>
 				<key>Path</key>
 				<string>SSDT-PNLF.aml</string>
-			</dict>
-			<dict>
-				<key>Comment</key>
-				<string>Darwin-only 8-bit NoLock BAT0/AC0/LID hotpatch (no ECEnabler needed)</string>
-				<key>Enabled</key>
-				<true/>
-				<key>Path</key>
-				<string>SSDT-BAT0.aml</string>
-			</dict>
-			<dict>
-				<key>Comment</key>
-				<string>Darwin-only read-only BAT0 temperature supplement via HWEC.ECRB B0TM (VirtualSMC 1.3.8 CBIS/CBSS)</string>
-				<key>Enabled</key>
-				<true/>
-				<key>Path</key>
-				<string>SSDT-BTMP.aml</string>
-			</dict>
-			<dict>
-				<key>Comment</key>
-				<string>Hide FTSC1000 I2C1 touchscreen under Darwin only</string>
-				<key>Enabled</key>
-				<true/>
-				<key>Path</key>
-				<string>SSDT-FTSC-OFF.aml</string>
-			</dict>
-			<dict>
-				<key>Comment</key>
-				<string>Expose GXTP7863 I2C0 trackpad child TPDX under Darwin only</string>
-				<key>Enabled</key>
-				<true/>
-				<key>Path</key>
-				<string>SSDT-TPDX.aml</string>
-			</dict>
-			<dict>
-				<key>Comment</key>
-				<string>FLMH S0ix Deep Idle PEPD</string>
-				<key>Enabled</key>
-				<true/>
-				<key>Path</key>
-				<string>SSDT-DEEPIDLE.aml</string>
-			</dict>
-			<dict>
-				<key>Comment</key>
-				<string>FLMH HWEC.LID _PRW GPE 0x6E Darwin-only</string>
-				<key>Enabled</key>
-				<true/>
-				<key>Path</key>
-				<string>SSDT-LIDWAKE.aml</string>
-			</dict>
-			<dict>
-				<key>Comment</key>
-				<string>FLMH HWEC.LID PRW0 GPE 0x6E</string>
-				<key>Enabled</key>
-				<true/>
-				<key>Path</key>
-				<string>SSDT-LID-PRW0.aml</string>
-			</dict>
-			<dict>
-				<key>Comment</key>
-				<string>FLMH HWEC.PWRB PRW0 GPE 0x6E</string>
-				<key>Enabled</key>
-				<true/>
-				<key>Path</key>
-				<string>SSDT-PWRB-PRW0.aml</string>
 			</dict>
 		</array>
 		<key>Delete</key>
@@ -133,12 +69,12 @@
 				<key>All</key>
 				<false/>
 				<key>Comment</key>
-				<string>Delete native APIC table (856 bytes, OemTableId MTL) before loading APIC-FLMH-BSP0.aml</string>
+				<string>Delete native APIC table (856 bytes, OemTableId CB-01) before loading APIC-FLMH-BSP0.aml</string>
 				<key>Enabled</key>
 				<true/>
 				<key>OemTableId</key>
 				<data>
-				TVRMAAAAAAA=
+				Q0ItMDEgICA=
 				</data>
 				<key>TableLength</key>
 				<integer>856</integer>
@@ -246,7 +182,7 @@
 				</data>
 				<key>layout-id</key>
 				<data>
-				XwAAAA==
+				CwAAAA==
 				</data>
 			</dict>
 		</dict>
@@ -335,7 +271,7 @@
 				<key>BundlePath</key>
 				<string>ECEnabler.kext</string>
 				<key>Comment</key>
-				<string>ECEnabler 1.0.6 (disabled; superseded by native 8-bit NoLock SSDT-BAT0)</string>
+				<string>ECEnabler 1.0.6 (disabled; superseded by native 8-bit NoLock SSDT-BAT0) (not needed on 21LE: BAT1 fields live in ECMM SystemMemory 0xFE0B0400)</string>
 				<key>Enabled</key>
 				<false/>
 				<key>ExecutablePath</key>
@@ -391,7 +327,7 @@
 				<key>Comment</key>
 				<string>CPUFriend 1.3.0 (Tahoe HWP EPP tuning)</string>
 				<key>Enabled</key>
-				<true/>
+				<false/>
 				<key>ExecutablePath</key>
 				<string>Contents/MacOS/CPUFriend</string>
 				<key>MaxKernel</key>
@@ -409,7 +345,7 @@
 				<key>Comment</key>
 				<string>MacBookPro16,1 HWP LFM 0x06 EPP 0x80 balanced profile</string>
 				<key>Enabled</key>
-				<true/>
+				<false/>
 				<key>ExecutablePath</key>
 				<string></string>
 				<key>MaxKernel</key>
@@ -643,7 +579,7 @@
 				<key>Comment</key>
 				<string>FLMH-XX-PCB XHCI USBMap (HS09 camera + HS10 Intel AX201 BT = Internal 255)</string>
 				<key>Enabled</key>
-				<true/>
+				<false/>
 				<key>ExecutablePath</key>
 				<string></string>
 				<key>MaxKernel</key>
@@ -805,7 +741,7 @@
 				<key>Comment</key>
 				<string>FLMHHybridPM 0.4.0 (Meteor Lake HWP rescale, live temp/RAPL MSR 0x610, Huawei WMI1 fans/bat_limit)</string>
 				<key>Enabled</key>
-				<true/>
+				<false/>
 				<key>ExecutablePath</key>
 				<string>Contents/MacOS/FLMHHybridPM</string>
 				<key>MaxKernel</key>
@@ -823,7 +759,7 @@
 				<key>Comment</key>
 				<string>IntelHybridCores 0.5.1 (QoS P/E scheduling, sig-resolved offsets + hc_selftest, hcboost, hw.perflevel; hcpower=4,4 hcboost=8 -hctput)</string>
 				<key>Enabled</key>
-				<true/>
+				<false/>
 				<key>ExecutablePath</key>
 				<string>Contents/MacOS/IntelHybridCores</string>
 				<key>MaxKernel</key>
@@ -1058,7 +994,7 @@
 			<key>4D1FDA02-38C7-4A6A-9CC6-4BCCA8B30102</key>
 			<dict>
 				<key>revcpuname</key>
-				<string>Intel Core Ultra 5 125H</string>
+				<string>Intel Core Ultra 7 155H</string>
 				<key>rtc-blacklist</key>
 				<data>
 				</data>
@@ -1074,7 +1010,7 @@
 				AAAAAAAAAAAAAAAAAAA=
 				</data>
 				<key>boot-args</key>
-				<string>keepsyms=1 revpatch=sbvmm,cpuname revcpu=1 xegfx.nvram_trace=0 xegfx.irqoff_check=0 itlwm_mtl_internal_aux=1 itlwm_he=1 -xedisp=1 ibtidle=0 -s0ixpwrbtnwake xegfx.s0ix_pm=1 xegfx.dyn_psr=1 -s0ixhdapm -s0ixwifipm -s0ixl12 -s0ixclkpm -s0ixpcidump -s0ixd3 -s0ixl12noclkpm -s0ixtpmidle -flmhpm flmhpmepp=48 flmhpmcst=1 hcpower=4,4 hcboost=8 -hctput -btleadv -btleadvnodupfilter -btleadvlocalkeys -btleadvirklist</string>
+				<string>keepsyms=1 revpatch=sbvmm,cpuname revcpu=1 xegfx.nvram_trace=0 xegfx.irqoff_check=0 itlwm_mtl_internal_aux=1 itlwm_he=1 -xedisp=1 ibtidle=0 -s0ixpwrbtnwake xegfx.s0ix_pm=1 xegfx.dyn_psr=1 -s0ixhdapm -s0ixwifipm -s0ixl12 -s0ixclkpm -s0ixpcidump -s0ixd3 -s0ixl12noclkpm -s0ixtpmidle -vi2c-force-polling -btleadv -btleadvnodupfilter -btleadvlocalkeys -btleadvirklist</string>
 				<key>csr-active-config</key>
 				<data>
 				QwoAAA==

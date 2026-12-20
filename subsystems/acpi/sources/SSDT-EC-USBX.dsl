@@ -1,4 +1,4 @@
-DefinitionBlock ("", "SSDT", 2, "FLMH", "ECUSBX", 0x00001000)
+DefinitionBlock ("", "SSDT", 2, "21LE", "ECUSBX", 0x00001000)
 {
     External (_SB_, DeviceObj)
     External (_SB_.PC00.LPCB, DeviceObj)

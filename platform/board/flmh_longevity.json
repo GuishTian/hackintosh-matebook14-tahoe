@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
-  "board": "FLMH-XX-PCB",
+  "board": "21LE-TB16G6P",
   "panel": {
-    "name": "EDO142",
-    "width": 2880,
-    "height": 1920,
+    "name": "NE160QDM-NY2",
+    "width": 2560,
+    "height": 1600,
     "refresh_hz": 120,
-    "width_mm": 300,
-    "height_mm": 200,
-    "technology": "OLED"
+    "width_mm": 344,
+    "height_mm": 215,
+    "technology": "IPS"
   },
   "power": {
     "hibernatemode": 0,
@@ -20,9 +20,9 @@
     "sdr_max_nits": 400
   },
   "icc": {
-    "description": "EDO142 2880x1920@120Hz OLED (FLMH-XX-PCB)",
-    "manufacturer": "FLMH",
-    "model": "EDO1",
+    "description": "NE160QDM-NY2 2560x1600@120Hz IPS (21LE-TB16G6P)",
+    "manufacturer": "BOE",
+    "model": "NE16",
     "gamma": 2.2,
     "version": 4
   }

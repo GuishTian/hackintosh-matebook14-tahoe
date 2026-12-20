@@ -1,6 +1,6 @@
 # hackintosh-matebook14-tahoe
 
-华为 MateBook 14 2024（`FLMH-XX-PCB`，Core Ultra 5 125H / Arc Xe-LPG `8086:7D55` / `2880×1920@120Hz` OLED / AX201 `8086:7E40`）× macOS 26.7.3 Tahoe（`25G342`）与 Windows 11 双系统的配置与源码仓库。
+联想 ThinkBook 16 G6+ IMH（`21LE-TB16G6P`，Core Ultra 7 155H / Arc Xe-LPG `8086:7D55` / `2560×1600@120Hz` IPS / AX201 `8086:7E40`）× macOS 26.7.3 Tahoe（`25G342`）与 Windows 11 双系统的配置与源码仓库。
 
 - 操作边界见 [AGENTS.md](AGENTS.md)，质量与验证矩阵见 [docs/quality.md](docs/quality.md)
 - [原生 Mac 体验开发计划](docs/native-mac-roadmap.md)列出近期任务、并行开发顺序和整机验收条件
@@ -24,7 +24,7 @@
 | QuickTime 全屏 / WPS PDF | ⚠️ | QuickTime 两段 1080p60 样本进出全屏通过。WPS 12.1.30324 窗口就绪后翻页、缩放通过，旧版崩溃仍待同版复验。见[应用验证记录](docs/quality.md) |
 | 触控板（`INTC1083` 原生 GPIO 中断） | ✅ | VoodooI2C 2.9.2 |
 | Wi-Fi 6（AX201，160 MHz）/ 蓝牙与 BLE 扫描 | ✅ | 已验证 160 MHz 链路和 BLE 扫描，吞吐及跨设备接力待验证。自研 `AirportItlwm-Tahoe`（AX201 API83 开启蓝牙与 Wi-Fi 硬件共存仲裁）+ `BlueToolFixup` + `BTLEAdvFixup 0.9.13`（BLE 广播/IRK/本地密钥，含 AX201 EP0 限流修复，磁盘保留禁用态 `IntelBTPatcher` 回退槽） |
-| 扬声器 | ✅ | SimpleHDA，ALC256 `layout-id=95` |
+| 扬声器 | ⚠️ | SimpleHDA，ALC257 `layout-id=11`（待实机确认，备选 18/86/96/97/99/100/101） |
 | CPU 大核满睿频、大小核调度与散热控制 | ✅ | [FLMHHybridPM 0.4.0](subsystems/cpu-pm/hybridpm/README.md)（大核按比例换算频率请求，插电和电池分别设置能耗偏好，保留系统限频、实时封装温度/双 RAPL `MSR 0x610`、华为原生 `WMI1.WMAA` 双风扇与充电上限、`subsystems/cpu-pm/flmh-perf.sh`）+ 上游 `IntelHybridCores`（实机已验证 `0.5.0`，参考升级目标 `0.5.1` 待 USB 验证；`hcpower=4,4 hcboost=8 -hctput`、前台大核/后台小核 QoS 分流、`hw.nperflevels=2`） |
 | 原生 AMFI（不关系统安全） | ✅ | NMTrust CDHash 白名单，`/System` 保持封存 |
 | 睡眠（S0ix） | 🔄 | 2026-12-17 [生产版 U 盘测试](subsystems/power-s0ix/patch/README.md) 连续六轮短睡唤醒通过，PC10 89%–99%，末轮 SLP_S0 99.8%。外置盘留插曾触发周期性 DarkWake。整夜掉电与内盘推广待验证，日常维持 `disablesleep=1`，见 [#27](https://github.com/blackrion/hackintosh-matebook14-tahoe/issues/27) |

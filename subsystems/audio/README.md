@@ -1,6 +1,6 @@
 # subsystems/audio
 
-Audio on FLMH-XX-PCB is handled by upstream `SimpleHDA 1.0.3` (ALC256, `layout-id=95`) injected from
+Audio on 21LE-TB16G6P is handled by upstream `SimpleHDA 1.0.3` (ALC257, `layout-id=11`, unverified) injected from
 the OpenCore ESP; there is no local source or patch to track here. VoodooHDA_BL.kext stays disabled on
 disk as the rollback slot. See [recovery](../../docs/runbooks/recovery.md) and `efi/reference/OC/config.plist`.
 

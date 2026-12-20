@@ -670,14 +670,14 @@ index 66bf25a..0230882 100644
  	/*
  	 * i915 stays off the display until XeGfx owns it, and gets the GuC explicitly: drm-kmod leaves enable_guc at -1 on
 @@ -2892,10 +3192,14 @@ _start(kmod_info_t *ki, void *)
- 					 * FLMH OLED (EDO142): DisplayID 2.0 EDID lacks CTA-861 HDR static metadata and
- 					 * drm_panel_backlight_quirks.c is excluded, so force Intel HDR DPCD 0x340 backlight (=3).
+ 					 * ThinkBook IPS (NE160QDM): PWM backlight, no Intel HDR DPCD 0x340 --
+ 					 * keep DPCD backlight off so i915 uses the native PWM path.
  					 */
 +					int dyn_psr_arg = 0;
 +					(void)PE_parse_boot_argn("xegfx.dyn_psr", &dyn_psr_arg, sizeof(dyn_psr_arg));
  					snprintf(kv, sizeof(kv),
  					    " compat.linuxkpi.i915_xegfx_no_display=0 compat.linuxkpi.i915_xegfx_kms=%u"
- 					    " compat.linuxkpi.i915_enable_dpcd_backlight=3%s",
+ 					    " compat.linuxkpi.i915_enable_dpcd_backlight=0%s",
 -					    kms, kms >= 2 ? " compat.linuxkpi.i915_enable_psr=0 compat.linuxkpi.i915_enable_dpt=0" : "");
 +					    kms, kms >= 2 ? (dyn_psr_arg == 1 ?
 +					        " compat.linuxkpi.i915_enable_psr=1 compat.linuxkpi.i915_enable_dpt=0" :

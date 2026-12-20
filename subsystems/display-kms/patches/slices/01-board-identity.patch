@@ -4,7 +4,7 @@ index 0000000..5ab31ff
 --- /dev/null
 +++ b/flmh_board_mtl.h
 @@ -0,0 +1,15 @@
-+/* FLMH-XX-PCB board parameters -- single source of truth: platform/board/flmh_board_mtl.json.
++/* 21LE-TB16G6P board parameters -- single source of truth: platform/board/flmh_board_mtl.json.
 + * Included by the XeGfx core/accel trees; values are validated by tests/test_board_config.py. */
 +#ifndef FLMH_BOARD_MTL_H
 +#define FLMH_BOARD_MTL_H
@@ -12,8 +12,8 @@ index 0000000..5ab31ff
 +#define FLMH_BOARD_DEVICE_ID_MTL    0x7d55
 +#define FLMH_BOARD_DEVICE_ID_MTL_67 0x7d67
 +#define FLMH_BOARD_DEVICE_ID_MTL_ALT 0x7d51
-+#define FLMH_BOARD_PANEL_WIDTH      2880
-+#define FLMH_BOARD_PANEL_HEIGHT     1920
++#define FLMH_BOARD_PANEL_WIDTH      2560
++#define FLMH_BOARD_PANEL_HEIGHT     1600
 +#define FLMH_BOARD_PANEL_REFRESH_HZ 120
 +#define FLMH_BOARD_BOOST_US         5800
 +#define FLMH_BOARD_BACKLIGHT_MIN_PCT 5
@@ -327,7 +327,7 @@ index fa875c6..6e5511a 100644
 +/*
 + * Parse the live panel EDID captured over AUX: try EDID 1.4 base-block DTDs first,
 + * then DisplayID 2.0 (tag 0x70, block 0x22 Type VII) / DisplayID 1.x (block 0x03 Type I)
-+ * extension blocks (required for panels such as Huawei EDO142 2880x1920@120Hz that carry
++ * extension blocks (required for panels such as BOE NE160QDM-NY2 2560x1600@120Hz that carry
 + * their native timing solely in DisplayID 2.0).
 + */
 +static int
@@ -576,13 +576,13 @@ index fa875c6..6e5511a 100644
  					 * K2a+: no PSR -- the accel writes PLANE_SURF itself and DMC is missing (docs/03-PLAN §30.6).
  					 * No DPT either (§32.16): a Tile4 plane then reads the GGTT directly, so the accel's slots
  					 * work for Tile4 frames as they do for linear ones (with DPT, PLANE_SURF names a page table).
-+					 * FLMH OLED (EDO142): DisplayID 2.0 EDID lacks CTA-861 HDR static metadata and
-+					 * drm_panel_backlight_quirks.c is excluded, so force Intel HDR DPCD 0x340 backlight (=3).
++					 * ThinkBook IPS (NE160QDM): PWM backlight, no Intel HDR DPCD 0x340 --
++					 * keep DPCD backlight off so i915 uses the native PWM path.
  					 */
 -					snprintf(kv, sizeof(kv), " compat.linuxkpi.i915_xegfx_no_display=0 compat.linuxkpi.i915_xegfx_kms=%u%s",
 +					snprintf(kv, sizeof(kv),
 +					    " compat.linuxkpi.i915_xegfx_no_display=0 compat.linuxkpi.i915_xegfx_kms=%u"
-+					    " compat.linuxkpi.i915_enable_dpcd_backlight=3%s",
++					    " compat.linuxkpi.i915_enable_dpcd_backlight=0%s",
  					    kms, kms >= 2 ? " compat.linuxkpi.i915_enable_psr=0 compat.linuxkpi.i915_enable_dpt=0" : "");
  					strlcat(xg_env, kv, sizeof(xg_env));
  					IOLog("XeGfx: staged eDP takeover armed by NVRAM xegfx-disp-kms=%u (%s)\n", kms,
@@ -760,7 +760,7 @@ index 3a798ea..b7670c8 100644
          fMeasuredModeCount = next;
 -    fK3 = fK3Count > 0;
 +    /*
-+     * Single-fixed-mode panels (e.g. FLMH EDO142 2880x1920@120Hz) have haveNative==true
++     * Single-fixed-mode panels (e.g. BOE NE160QDM-NY2 2560x1600@120Hz) have haveNative==true
 +     * with fK3Count==0; keep fK3 armed so A1 plane scaling and K4 bootmode still work.
 +     */
 +    fK3 = haveNative;
@@ -1007,7 +1007,7 @@ index 0000000..7761f0e
 --- /dev/null
 +++ b/plugin/flmh_board_mtl.h
 @@ -0,0 +1,9 @@
-+/* FLMH-XX-PCB board parameters -- single source of truth: platform/board/flmh_board_mtl.json. */
++/* 21LE-TB16G6P board parameters -- single source of truth: platform/board/flmh_board_mtl.json. */
 +#ifndef FLMH_BOARD_MTL_H
 +#define FLMH_BOARD_MTL_H
 +#define FLMH_BOARD_VENDOR_ID        0x8086

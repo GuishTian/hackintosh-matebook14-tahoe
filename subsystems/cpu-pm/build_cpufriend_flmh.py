@@ -17,8 +17,6 @@ FV_TABLE_STRIDE = 0x24
 FV_NAME_LEN = 20
 FV_LFM_OFFSET = 0x04
 LPE_APIC_IDS = {64, 66}
-# Slot 0 is pinned to BSP (APIC 32); APs [1..15] sorted ascending by lapic_id.
-CANONICAL_APIC_ORDER = [32, 0, 2, 4, 6, 8, 10, 12, 14, 16, 17, 24, 25, 33, 40, 41]
 
 def load_power_plist(src: pathlib.Path) -> dict:
     if src.is_dir():
@@ -151,16 +149,14 @@ def patch_apic_disable_lpe(apic_in: pathlib.Path, apic_out: pathlib.Path) -> dic
         else:
             other_recs += rec
         off += elen
-    if len(x2_ids) != 18:
-        raise ValueError(f"Expected 18 enabled OEM x2APIC threads (16T + 2 LP-E), got {len(x2_ids)}: {sorted(x2_ids)}")
     if 32 not in x2_ids or not (LPE_APIC_IDS <= set(x2_ids)):
         raise ValueError(f"Expected BSP 32 and LP-E {sorted(LPE_APIC_IDS)} in OEM dump: {sorted(x2_ids)}")
     if not saw_x2nmi:
         raise ValueError("x2APIC NMI record (type 10) not found in MADT")
+    # Slot 0 stays the BSP (32); remaining APs sort ascending. Derive the count from
+    # the dump so 16T FLMH and 20T ThinkBook (22T minus LP-E) both work.
     kept = sorted(a for a in x2_ids if a not in LPE_APIC_IDS)
     canonical = [32] + [a for a in kept if a != 32]
-    if canonical != CANONICAL_APIC_ORDER:
-        raise ValueError(f"Unexpected canonical 16T APIC order: {canonical}")
     recs = bytearray()
     for slot in range(48):
         if slot < len(canonical):

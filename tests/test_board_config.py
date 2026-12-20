@@ -20,7 +20,7 @@ def _header_macros(text: str) -> dict[str, str]:
 def test_board_json_and_header_match() -> str:
     cfg = json.loads((REPO / "platform/board/flmh_board_mtl.json").read_text(encoding="utf-8"))
     hdr = _header_macros((REPO / "subsystems/display-kms/board/flmh_board_mtl.h").read_text(encoding="utf-8"))
-    assert cfg["board"] == "FLMH-XX-PCB"
+    assert cfg["board"] == "21LE-TB16G6P"
     assert hdr["FLMH_BOARD_VENDOR_ID"].lower() == cfg["vendor_id"].lower()
     assert hdr["FLMH_BOARD_DEVICE_ID_MTL"].lower() == cfg["primary_device_id"].lower()
     assert hdr["FLMH_BOARD_DEVICE_ID_MTL_67"].lower() == cfg["device_ids"][1].lower()

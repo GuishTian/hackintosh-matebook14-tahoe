@@ -204,6 +204,8 @@ def main() -> int:
 
         poll = "-vi2c-force-polling"
         c = config(remove=[poll])
+        for name in ("SSDT-FTSC-OFF.aml", "SSDT-TPDX.aml"):
+            c["ACPI"]["Add"].append({"Comment": "test fixture", "Enabled": True, "Path": name})
         check(c, poll)
         check(c, poll, acpi_dir=acpi_dir, kext_dir=None)
         check(c, acpi_dir=acpi_dir, kext_dir=None, allow_missing_kext_dir=True)
@@ -225,7 +227,6 @@ def main() -> int:
         tpdx_raw[9] = (tpdx_raw[9] + 1) & 0xFF  # keep ACPI table checksum valid
         (bad_pin_acpi / "SSDT-TPDX.aml").write_bytes(bytes(tpdx_raw))
         check(c, poll, acpi_dir=bad_pin_acpi, kext_dir=kdir)
-        c = copy.deepcopy(base_cfg)
         for a in c["ACPI"]["Add"]:
             if a["Path"] == "SSDT-FTSC-OFF.aml":
                 a["Enabled"] = False

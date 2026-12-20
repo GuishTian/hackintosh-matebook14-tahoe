@@ -352,11 +352,12 @@ def check_plist(cfg_path, acpi_dir=None, kext_dir=None, max_kexts=28, allow_miss
 
     v2c_set = set(V2C_ORDERED)
     if enabled_set & v2c_set:
-        for req_ssdt in ("SSDT-FTSC-OFF.aml", "SSDT-TPDX.aml"):
-            if req_ssdt not in acpi_enabled:
-                errors.append(f"VoodooI2C enabled without required {req_ssdt} in ACPI->Add")
-        if "-vi2c-force-polling" not in toks and not _gpio_ready(enabled_entries, acpi_dir, kext_dir, allow_missing_kext_dir):
-            errors.append("VoodooI2C enabled without required '-vi2c-force-polling' boot-arg (or INTC1083 VoodooGPIO + SSDT-TPDX GpioInt)")
+        if "-vi2c-force-polling" not in toks:
+            for req_ssdt in ("SSDT-FTSC-OFF.aml", "SSDT-TPDX.aml"):
+                if req_ssdt not in acpi_enabled:
+                    errors.append(f"VoodooI2C enabled without required {req_ssdt} in ACPI->Add")
+            if not _gpio_ready(enabled_entries, acpi_dir, kext_dir, allow_missing_kext_dir):
+                errors.append("VoodooI2C enabled without required '-vi2c-force-polling' boot-arg (or INTC1083 VoodooGPIO + SSDT-TPDX GpioInt)")
         vinput = [bp for bp in enabled_list if bp == "VoodooInput.kext" or bp.endswith("/VoodooInput.kext")]
         if len(vinput) != 1:
             errors.append(f"Expected exactly 1 enabled VoodooInput.kext, found {len(vinput)}: {vinput}")

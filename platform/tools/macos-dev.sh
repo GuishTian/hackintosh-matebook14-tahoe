@@ -161,7 +161,7 @@ cmd_status() {
   if [ "${pm_dis:-}" != "1" ]; then
     echo "  [WARN] SleepDisabled=${pm_dis:-unknown} != 1 -- violates AGENTS.md S0ix safety guardrail! Fix: sudo pmset -a sleep 0 disablesleep 1"
   fi
-  echo "  Standby / Wake Resume : S0ix stack on the formal EFI (S0ixStandby 0.10.0-flmh + -s0ixtpmidle, SSDT-LIDWAKE, xegfx.s0ix_pm=1); daily disablesleep=1 until PC10/SLP_S0 > 0% (issue #27)"
+  echo "  Standby / Wake Resume : S0ix stack on the formal EFI (S0ixStandby 0.10.0-flmh + -s0ixtpmidle, xegfx.s0ix_pm=1; 21LE LID/PWRB wake hotpatch not adapted); daily disablesleep=1 until PC10/SLP_S0 > 0% (issue #27)"
   ioreg -r -c VoodooI2CHIDDevice -d 1 2>/dev/null | grep -E 'VoodooI2CHIDDevice|name|Product|VendorID' | head -12 || echo "  (VoodooI2CHIDDevice not loaded)"
   ioreg -r -c IOUSBHostDevice -l 2>/dev/null | grep -E '"idVendor" = 32903|"idProduct" = 38|IntelBluetoothFirmware' | head -8 || true
   system_profiler SPBluetoothDataType 2>/dev/null | grep -E 'State:|Chipset:|Address:|Firmware Version:' | head -8 || true

@@ -1,4 +1,4 @@
-DefinitionBlock ("", "SSDT", 2, "FLMH", "RTCAWAC", 0x00001000)
+DefinitionBlock ("", "SSDT", 2, "21LE", "RTCAWAC", 0x00001000)
 {
     External (STAS, IntObj)
 

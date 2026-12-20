@@ -1,17 +1,17 @@
 {
   "schema_version": 1,
-  "board": "FLMH-XX-PCB",
-  "model": "HUAWEI MateBook 14 2024",
+  "board": "21LE-TB16G6P",
+  "model": "Lenovo ThinkBook 16 G6+ IMH (21LE)",
   "vendor_id": "0x8086",
   "device_ids": ["0x7d55", "0x7d67", "0x7d51"],
   "primary_device_id": "0x7d55",
   "panel": {
-    "name": "EDO142",
-    "width": 2880,
-    "height": 1920,
+    "name": "NE160QDM-NY2",
+    "width": 2560,
+    "height": 1600,
     "refresh_hz": 120,
     "hidpi_scale": 2,
-    "backlight_dpcd": "0x340"
+    "backlight_dpcd": null
   },
   "power": {
     "late_frame_boost_us": 5800,

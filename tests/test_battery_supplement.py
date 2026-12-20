@@ -16,16 +16,14 @@ EC = r"\_SB.PC00.LPCB.HWEC"
 
 
 class BatterySupplement(unittest.TestCase):
-    def test_promoted_in_reference_config(self):
+    def test_native_battery_not_huawei_hotpatch(self):
         config = plistlib.loads((OC / "config.plist").read_bytes())
         entries = config["ACPI"]["Add"]
         paths = [item["Path"] for item in entries]
-        self.assertIn("SSDT-BAT0.aml", paths)
-        self.assertIn("SSDT-BTMP.aml", paths)
-        bat_idx = paths.index("SSDT-BAT0.aml")
-        btmp_idx = paths.index("SSDT-BTMP.aml")
-        self.assertGreater(btmp_idx, bat_idx, "SSDT-BTMP.aml must load after SSDT-BAT0.aml")
-        self.assertIs(entries[btmp_idx]["Enabled"], True)
+        # 21LE exposes a native BAT1 under \_SB.PC00.LPCB; ECEnabler handles the
+        # multi-byte EC fields, so the Huawei BAT0/BTMP hotpatch stays upstream-only.
+        self.assertNotIn("SSDT-BAT0.aml", paths)
+        self.assertNotIn("SSDT-BTMP.aml", paths)
         self.assertTrue(AML.is_file(), f"Missing compiled {AML}")
         text = TABLE.read_text()
         self.assertIn("Field (ECRB, ByteAcc, NoLock, Preserve)", text)

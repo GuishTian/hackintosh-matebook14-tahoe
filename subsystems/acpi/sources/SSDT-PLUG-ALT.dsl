@@ -1,11 +1,12 @@
 /*
  * XCPM power management compatibility table with Darwin method
- * for HUAWEI MateBook 14 2024 (FLMH-XX-PCB, Core Ultra 5 125H, 4P+8E 16T).
- * Aligned strictly to CP00..CP15 matching 16-thread APIC-FLMH-BSP0.aml.
+ * for Lenovo ThinkBook 16 G6+ IMH (21LE-TB16G6P, Core Ultra 7 155H, 6P+8E+2LPE 22T).
+ * Aligned strictly to CP00..CP19 matching the 20-thread APIC-FLMH-BSP0.aml
+ * (LP-E APIC 64/66 masked; BSP APIC 32 is CP00).
  *
  * Note: PBlockAddress (0x00000510) is ignored by macOS (read from MADT).
  */
-DefinitionBlock ("", "SSDT", 2, "ACDT", "CpuPlugA", 0x00003000)
+DefinitionBlock ("", "SSDT", 2, "21LE", "CpuPlugA", 0x00003000)
 {
     External (_SB_, DeviceObj)
 
@@ -126,7 +127,7 @@ DefinitionBlock ("", "SSDT", 2, "ACDT", "CpuPlugA", 0x00003000)
             }
         }
 
-        Processor (CP10, 0x0A, 0x00000510, 0x06)
+        Processor (CP0A, 0x0A, 0x00000510, 0x06)
         {
             Name (_HID, "ACPI0007")
             Name (_UID, 10)
@@ -137,7 +138,7 @@ DefinitionBlock ("", "SSDT", 2, "ACDT", "CpuPlugA", 0x00003000)
             }
         }
 
-        Processor (CP11, 0x0B, 0x00000510, 0x06)
+        Processor (CP0B, 0x0B, 0x00000510, 0x06)
         {
             Name (_HID, "ACPI0007")
             Name (_UID, 11)
@@ -148,7 +149,7 @@ DefinitionBlock ("", "SSDT", 2, "ACDT", "CpuPlugA", 0x00003000)
             }
         }
 
-        Processor (CP12, 0x0C, 0x00000510, 0x06)
+        Processor (CP0C, 0x0C, 0x00000510, 0x06)
         {
             Name (_HID, "ACPI0007")
             Name (_UID, 12)
@@ -159,7 +160,7 @@ DefinitionBlock ("", "SSDT", 2, "ACDT", "CpuPlugA", 0x00003000)
             }
         }
 
-        Processor (CP13, 0x0D, 0x00000510, 0x06)
+        Processor (CP0D, 0x0D, 0x00000510, 0x06)
         {
             Name (_HID, "ACPI0007")
             Name (_UID, 13)
@@ -170,7 +171,7 @@ DefinitionBlock ("", "SSDT", 2, "ACDT", "CpuPlugA", 0x00003000)
             }
         }
 
-        Processor (CP14, 0x0E, 0x00000510, 0x06)
+        Processor (CP0E, 0x0E, 0x00000510, 0x06)
         {
             Name (_HID, "ACPI0007")
             Name (_UID, 14)
@@ -181,10 +182,54 @@ DefinitionBlock ("", "SSDT", 2, "ACDT", "CpuPlugA", 0x00003000)
             }
         }
 
-        Processor (CP15, 0x0F, 0x00000510, 0x06)
+        Processor (CP0F, 0x0F, 0x00000510, 0x06)
         {
             Name (_HID, "ACPI0007")
             Name (_UID, 15)
+            Method (_STA, 0, NotSerialized)
+            {
+                If (_OSI ("Darwin")) { Return (0x0F) }
+                Return (Zero)
+            }
+        }
+
+        Processor (CP10, 0x10, 0x00000510, 0x06)
+        {
+            Name (_HID, "ACPI0007")
+            Name (_UID, 16)
+            Method (_STA, 0, NotSerialized)
+            {
+                If (_OSI ("Darwin")) { Return (0x0F) }
+                Return (Zero)
+            }
+        }
+
+        Processor (CP11, 0x11, 0x00000510, 0x06)
+        {
+            Name (_HID, "ACPI0007")
+            Name (_UID, 17)
+            Method (_STA, 0, NotSerialized)
+            {
+                If (_OSI ("Darwin")) { Return (0x0F) }
+                Return (Zero)
+            }
+        }
+
+        Processor (CP12, 0x12, 0x00000510, 0x06)
+        {
+            Name (_HID, "ACPI0007")
+            Name (_UID, 18)
+            Method (_STA, 0, NotSerialized)
+            {
+                If (_OSI ("Darwin")) { Return (0x0F) }
+                Return (Zero)
+            }
+        }
+
+        Processor (CP13, 0x13, 0x00000510, 0x06)
+        {
+            Name (_HID, "ACPI0007")
+            Name (_UID, 19)
             Method (_STA, 0, NotSerialized)
             {
                 If (_OSI ("Darwin")) { Return (0x0F) }
