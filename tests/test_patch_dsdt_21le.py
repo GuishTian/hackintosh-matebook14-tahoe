@@ -43,6 +43,13 @@ SRC = """\
             Return (Zero)
         }
     }
+    Scope (\\_SB_)
+    {
+        Method (_INI, 0, NotSerialized)
+        {
+            OSYS = 0x03E8
+        }
+    }
 """
 
 
@@ -60,6 +67,22 @@ class DsdtPatch(unittest.TestCase):
         self.assertIn("Name (IM00, One)", text)
         self.assertIn("Method (XSTA,", text)
         self.assertNotIn("Method (_STA,", text)
+        self.assertIn("OSYS = 0x07E5 // was 0x03E8", text)
+        self.assertNotIn("OSYS = 0x03E8", text)
+
+    def test_c9_negative_control(self):
+        other = "    Method (_INI, 0, NotSerialized)\n    {\n        OSYS = 0x07D1\n    }\n"
+        out = p.patch(other.splitlines(), max_bus=0x1F, pu2=0x0C, pu3=0x02)
+        text = "\n".join(out)
+        self.assertIn("OSYS = 0x07D1", text)
+        self.assertNotIn("was 0x03E8", text)
+        self.assertNotIn("OSYS = 0x07E5", text)
+
+        patched = p.patch(SRC.splitlines(), max_bus=0x1F, pu2=0x0C, pu3=0x02)
+        again = p.patch(patched, max_bus=0x1F, pu2=0x0C, pu3=0x02)
+        self.assertEqual("\n".join(patched).count("OSYS = 0x07E5 // was 0x03E8"), 1)
+        self.assertEqual("\n".join(again).count("OSYS = 0x07E5 // was 0x03E8"), 1)
+        self.assertNotIn("OSYS = 0x03E8", "\n".join(again))
 
 
 if __name__ == "__main__":
